@@ -8,6 +8,7 @@
 # Build artifacts
 /pcsc
 /pcsc_*
+coverage.html
 
 # Binaries for programs and plugins
 *.exe

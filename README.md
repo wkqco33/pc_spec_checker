@@ -11,6 +11,8 @@
 - **저장장치 정보**: 장치 경로, 마운트 지점, 파일시스템 타입, 용량 및 사용률
 - **GPU 정보**: GPU 이름, 제조사, GPU 메모리, 드라이버 버전 (가능한 경우)
 - **출력 모드**: 기본 요약 출력, `--verbose` 또는 `-v`로 전체 상세 출력
+- **기계 판독 지원** (`--json`): 파이프라인 및 타 도구 연동을 위한 구조화된 JSON 출력
+- **조용한 실행** (`-q`, `--quiet`): 진행 상태 메시지를 끄고 순수 사양 결과만 출력
 - **AI 사양 분석** (`--ai`): LLM이 게임/개발/영상시청/웹서핑/사무 용도별 성능 등급과 업그레이드 제안을 요약 ([LLM_client_go](https://github.com/wkqco33/LLM_client_go) 사용, 기본: 로컬 Ollama)
 
 ## 지원 플랫폼
@@ -147,9 +149,21 @@ GOOS=windows GOARCH=amd64 go build -o pcsc.exe
 # 짧은 옵션
 ./pcsc -v
 
+# JSON 형식으로 출력 (jq 등 파이프라인 연동에 최적)
+./pcsc --json
+
+# 진행 상태 메시지 없이 조용히 결과만 출력
+./pcsc --quiet
+# 짧은 옵션
+./pcsc -q
+
 # Windows
 pcsc.exe
 ```
+
+> **출력 스트림 안내 (clig.dev 준수)**:  
+> 진행 상태 및 안내 메시지는 `stderr`로 출력되고, 실제 사양 정보는 `stdout`으로 출력됩니다.  
+> 따라서 `./pcsc > spec.txt` 또는 `./pcsc --json | jq .` 와 같이 파이프 및 리다이렉트를 사용할 때 데이터가 깨지지 않고 깔끔하게 전달됩니다.
 
 프로그램은 자동으로 현재 운영체제를 감지하고 적절한 방법으로 시스템 정보를 수집합니다.
 
@@ -244,13 +258,26 @@ pcsc config set ai.ollama_base_url http://192.168.1.5:11434/v1
 
 | 환경변수 | 설명 | 기본값 |
 |----------|------|--------|
+| `PCSC_CONFIG` | 설정 파일 경로 직접 지정 | `$XDG_CONFIG_HOME/pcsc/config.json` |
 | `PCSC_AI_PROVIDER` | LLM 프로바이더 (`ollama`/`openai`/`azure`) | `ollama` |
 | `PCSC_AI_MODEL` | 모델명 | `qwen3.4b` (Ollama) / `gpt-4o-mini` (OpenAI) |
 | `OLLAMA_BASE_URL` | Ollama 엔드포인트 | `http://localhost:11434/v1` |
 | `OPENAI_API_KEY` | OpenAI API 키 (`openai` 시 필수) | — |
 | `AZURE_API_KEY` / `AZURE_ENDPOINT` | Azure 설정 (`azure` 시 필수) | — |
+| `NO_COLOR` | 색상 출력 끄기 (`--no-color`와 동일) | — |
 
 AI 분석 중 LLM 연결 실패 시 사양 출력은 정상적으로 유지되고 분석 결과만 생략됩니다.
+
+### 종료 코드 (Exit Codes)
+
+CLI 표준([clig.dev](https://clig.dev/))에 따라 다음과 같이 종료 코드를 구분합니다:
+
+| 종료 코드 | 설명 |
+|:---:|---|
+| `0` | 성공 (정상 완료) |
+| `1` | 일반 오류 (시스템 하드웨어 사양 수집 실패 등) |
+| `2` | 사용법 오류 (알 수 없는 플래그, 잘못된 인자) |
+| `3` | 설정 오류 (설정 파일 로드 또는 저장 실패) |
 
 ## Task 주요 태스크
 

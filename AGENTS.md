@@ -43,18 +43,26 @@ task verify          # fmt + test + build 전체 검증
 - `collector/linux`, `collector/darwin`, `collector/windows`는 OS 의존적입니다.
 - 실제 시스템 호출(`/proc`, `sysctl`, `wmic`, `lspci`)에 의존하는 테스트는 같은 빌드 태그를 사용합니다.
 - **순수 파싱/검증 로직은 빌드 태그 없는 파일로 분리**하고, 어느 플랫폼에서든 테스트 가능하게 합니다.
-  - 예: `vmstat_parse.go`, `vendor_detect.go` (태그 없음 + 전용 테스트 파일)
+  - 예: `linux/parse.go`, `darwin/vmstat_parse.go`, `windows/vendor_detect.go`, `windows/parse.go` (태그 없음 + 전용 테스트 파일)
+
+## CLI 가이드라인 (clig.dev 준수)
+
+- **출력 스트림 분리**: 사양 결과와 최종 데이터는 `stdout`으로만 출력하고, 진행 상태("수집 중...", "분석 중...")나 경고/에러는 `stderr`로 출력합니다.
+- **기계 판독 지원**: `--json` 플래그 및 `-q`/`--quiet` 플래그 동작을 항상 보장합니다.
+- **종료 코드 체계**: 에러 유형에 맞는 표준 종료 코드를 유지합니다 (0: 성공, 1: 일반 오류, 2: 사용법 오류, 3: 설정 오류).
+- **외부 명령어 타임아웃**: `exec.CommandContext`를 사용해 하드웨어/드라이버 hang에 대비한 5초 타임아웃 가드를 필수로 적용합니다.
 
 ## 코드 스타일
 
 - `gofmt` 형식을 준수합니다. 수정 후 `gofmt -l .` 결과가 비어 있어야 합니다.
-- Go 표준 라이브러리만 사용하고, 새 외부 의존성을 추가하지 않습니다.
+- Go 표준 라이브러리 및 승인된 외부 의존성(`wcli`, `LLM_client_go`)만 사용합니다.
 - 주석은 한 줄 요약 형태로 간결하게 작성합니다. 장황한 설명, AI 독백, 실행 흐름을 나열하는 주석은 금지합니다.
 
-## 브랜치/커밋
+## 브랜치/커밋 및 변경 이력
 
 - 작은 단위로 커밋하고, 커밋 메시지는 한국어로 간결하게 작성합니다.
 - 테스트, 린트, 포맷이 모두 통과한 상태에서만 커밋합니다.
+- 중요한 사용자 기능 변경 및 버그 수정은 `CHANGELOG.md`의 `[Unreleased]` 섹션에 기록합니다.
 
 ## 성능
 
@@ -65,3 +73,4 @@ task verify          # fmt + test + build 전체 검증
 
 - `LICENSE`(MIT), `CONTRIBUTING.md`, `SECURITY.md`의 기여·보안 정책을 준수합니다.
 - 시크릿, 개인정보, 빌드 산출물(바이너리)을 커밋하지 않습니다.
+
