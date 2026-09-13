@@ -4,14 +4,25 @@ package darwin
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"wkqcosoft.com/m/model"
 )
+
+const cmdTimeout = 5 * time.Second
+
+// runCommandWithTimeout은 타임아웃을 적용해 외부 명령어를 실행합니다
+func runCommandWithTimeout(name string, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), cmdTimeout)
+	defer cancel()
+	return exec.CommandContext(ctx, name, args...).Output()
+}
 
 // Collector는 macOS 시스템의 정보를 수집하는 구조체입니다
 type Collector struct{}
@@ -76,30 +87,26 @@ func (c *Collector) CollectCPU() (*model.CPUInfo, error) {
 	cpuInfo := &model.CPUInfo{}
 
 	// CPU 모델명
-	cmd := exec.Command("sysctl", "-n", "machdep.cpu.brand_string")
-	if output, err := cmd.Output(); err == nil {
+	if output, err := runCommandWithTimeout("sysctl", "-n", "machdep.cpu.brand_string"); err == nil {
 		cpuInfo.Model = strings.TrimSpace(string(output))
 	}
 
 	// 물리 코어 수
-	cmd = exec.Command("sysctl", "-n", "hw.physicalcpu")
-	if output, err := cmd.Output(); err == nil {
+	if output, err := runCommandWithTimeout("sysctl", "-n", "hw.physicalcpu"); err == nil {
 		if cores, err := strconv.Atoi(strings.TrimSpace(string(output))); err == nil {
 			cpuInfo.Cores = cores
 		}
 	}
 
 	// 논리 코어 수 (스레드)
-	cmd = exec.Command("sysctl", "-n", "hw.logicalcpu")
-	if output, err := cmd.Output(); err == nil {
+	if output, err := runCommandWithTimeout("sysctl", "-n", "hw.logicalcpu"); err == nil {
 		if threads, err := strconv.Atoi(strings.TrimSpace(string(output))); err == nil {
 			cpuInfo.Threads = threads
 		}
 	}
 
 	// CPU 주파수 (Hz 단위로 나오므로 MHz로 변환)
-	cmd = exec.Command("sysctl", "-n", "hw.cpufrequency")
-	if output, err := cmd.Output(); err == nil {
+	if output, err := runCommandWithTimeout("sysctl", "-n", "hw.cpufrequency"); err == nil {
 		if freq, err := strconv.ParseInt(strings.TrimSpace(string(output)), 10, 64); err == nil {
 			cpuInfo.MaxFreqMHz = int(freq / 1000000)
 		}
@@ -107,8 +114,7 @@ func (c *Collector) CollectCPU() (*model.CPUInfo, error) {
 
 	// Apple Silicon의 경우 다른 방법 시도
 	if cpuInfo.MaxFreqMHz == 0 {
-		cmd = exec.Command("sysctl", "-n", "hw.cpufrequency_max")
-		if output, err := cmd.Output(); err == nil {
+		if output, err := runCommandWithTimeout("sysctl", "-n", "hw.cpufrequency_max"); err == nil {
 			if freq, err := strconv.ParseInt(strings.TrimSpace(string(output)), 10, 64); err == nil {
 				cpuInfo.MaxFreqMHz = int(freq / 1000000)
 			}
@@ -127,8 +133,7 @@ func (c *Collector) CollectMemory() (*model.MemoryInfo, error) {
 	memInfo := &model.MemoryInfo{}
 
 	// 전체 메모리 (바이트 단위)
-	cmd := exec.Command("sysctl", "-n", "hw.memsize")
-	output, err := cmd.Output()
+	output, err := runCommandWithTimeout("sysctl", "-n", "hw.memsize")
 	if err != nil {
 		return nil, err
 	}
@@ -140,8 +145,7 @@ func (c *Collector) CollectMemory() (*model.MemoryInfo, error) {
 	memInfo.TotalGB = float64(totalBytes) / 1024 / 1024 / 1024
 
 	// vm_stat으로 메모리 사용 정보 가져오기
-	cmd = exec.Command("vm_stat")
-	output, err = cmd.Output()
+	output, err = runCommandWithTimeout("vm_stat")
 	if err != nil {
 		return nil, err
 	}
@@ -194,8 +198,7 @@ func (c *Collector) CollectMemory() (*model.MemoryInfo, error) {
 // CollectStorage는 저장장치 정보를 수집합니다
 func (c *Collector) CollectStorage() ([]model.StorageInfo, error) {
 	// df 명령어 사용 (macOS에서도 동일)
-	cmd := exec.Command("df", "-Hg")
-	output, err := cmd.Output()
+	output, err := runCommandWithTimeout("df", "-Hg")
 	if err != nil {
 		return nil, err
 	}
@@ -261,8 +264,7 @@ func (c *Collector) CollectStorage() ([]model.StorageInfo, error) {
 // CollectGPU는 GPU 정보를 수집합니다
 func (c *Collector) CollectGPU() ([]model.GPUInfo, error) {
 	// system_profiler로 GPU 정보 가져오기
-	cmd := exec.Command("system_profiler", "SPDisplaysDataType")
-	output, err := cmd.Output()
+	output, err := runCommandWithTimeout("system_profiler", "SPDisplaysDataType")
 	if err != nil {
 		return nil, err
 	}

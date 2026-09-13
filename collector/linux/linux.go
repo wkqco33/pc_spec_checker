@@ -4,6 +4,7 @@ package linux
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
 	"wkqcosoft.com/m/model"
 )
@@ -90,69 +92,11 @@ func (c *Collector) CollectCPU() (*model.CPUInfo, error) {
 	}
 	defer func() { _ = file.Close() }()
 
-	cpuInfo := &model.CPUInfo{}
-	scanner := bufio.NewScanner(file)
-
-	// 물리 코어를 식별하기 위해 "physical id"와 "core id"의 조합을 저장
-	// 예: "0:1" (0번 소켓의 1번 코어)
-	coreMap := make(map[string]bool)
-	threadCount := 0
-	coresFallback := 0
-	var currentPhysicalID, currentCoreID string
-
-	for scanner.Scan() {
-		line := scanner.Text()
-		if line == "" {
-			// 빈 줄은 프로세서 정보의 끝을 의미할 수 있으므로 저장된 ID 조합을 맵에 추가
-			if currentPhysicalID != "" && currentCoreID != "" {
-				coreMap[currentPhysicalID+":"+currentCoreID] = true
-			}
-			continue
-		}
-
-		parts := strings.Split(line, ":")
-		if len(parts) < 2 {
-			continue
-		}
-
-		key := strings.TrimSpace(parts[0])
-		value := strings.TrimSpace(parts[1])
-
-		switch key {
-		case "model name":
-			if cpuInfo.Model == "" {
-				cpuInfo.Model = value
-			}
-		case "physical id":
-			currentPhysicalID = value
-		case "core id":
-			currentCoreID = value
-		case "processor":
-			threadCount++
-		case "cpu cores":
-			if n, err := strconv.Atoi(value); err == nil && coresFallback == 0 {
-				coresFallback = n
-			}
-		}
+	cpuInfo, err := parseCPUInfo(file)
+	if err != nil {
+		return nil, err
 	}
-	// 마지막 프로세서 정보 처리
-	if currentPhysicalID != "" && currentCoreID != "" {
-		coreMap[currentPhysicalID+":"+currentCoreID] = true
-	}
-
-	cpuInfo.Cores = len(coreMap)
-	// 만약 core id 정보가 없는 환경이라면 "cpu cores" 필드를 사용
-	if cpuInfo.Cores == 0 {
-		cpuInfo.Cores = coresFallback
-	}
-	// 여전히 0이라면 최소 1개로 설정
-	if cpuInfo.Cores == 0 {
-		cpuInfo.Cores = 1
-	}
-
-	cpuInfo.Threads = threadCount
 	cpuInfo.MaxFreqMHz = getMaxFreqFromSysAll()
-
 	return cpuInfo, nil
 }
 
@@ -186,44 +130,7 @@ func (c *Collector) CollectMemory() (*model.MemoryInfo, error) {
 	}
 	defer func() { _ = file.Close() }()
 
-	var total, available, free, buffers, cached uint64
-	scanner := bufio.NewScanner(file)
-	for scanner.Scan() {
-		fields := strings.Fields(scanner.Text())
-		if len(fields) < 2 {
-			continue
-		}
-		key := strings.TrimSuffix(fields[0], ":")
-		val, _ := strconv.ParseUint(fields[1], 10, 64)
-
-		switch key {
-		case "MemTotal":
-			total = val
-		case "MemAvailable":
-			available = val
-		case "MemFree":
-			free = val
-		case "Buffers":
-			buffers = val
-		case "Cached":
-			cached = val
-		}
-	}
-
-	memInfo := &model.MemoryInfo{
-		TotalGB: float64(total) / 1024 / 1024,
-	}
-	if available > 0 {
-		memInfo.AvailableGB = float64(available) / 1024 / 1024
-	} else {
-		memInfo.AvailableGB = float64(free+buffers+cached) / 1024 / 1024
-	}
-	memInfo.UsedGB = memInfo.TotalGB - memInfo.AvailableGB
-	if memInfo.TotalGB > 0 {
-		memInfo.UsedPercent = (memInfo.UsedGB / memInfo.TotalGB) * 100
-	}
-
-	return memInfo, nil
+	return parseMemInfo(file)
 }
 
 // CollectStorage는 syscall을 사용하여 정확한 저장장치 정보를 수집합니다
@@ -317,10 +224,18 @@ func (c *Collector) CollectGPU() ([]model.GPUInfo, error) {
 	return gpus, nil
 }
 
+const cmdTimeout = 5 * time.Second
+
+// runCommandWithTimeout은 타임아웃을 적용해 외부 명령어를 실행합니다
+func runCommandWithTimeout(name string, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), cmdTimeout)
+	defer cancel()
+	return exec.CommandContext(ctx, name, args...).Output()
+}
+
 // collectNvidiaGPU는 nvidia-smi를 사용하여 정확한 메모리 정보를 가져옵니다
 func collectNvidiaGPU() ([]model.GPUInfo, error) {
-	cmd := exec.Command("nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader")
-	output, err := cmd.Output()
+	output, err := runCommandWithTimeout("nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader")
 	if err != nil {
 		return nil, err
 	}
@@ -347,8 +262,7 @@ func collectNvidiaGPU() ([]model.GPUInfo, error) {
 
 // collectGPUFromLspci는 lspci를 사용하여 범용 GPU 정보를 수집합니다
 func collectGPUFromLspci() ([]model.GPUInfo, error) {
-	cmd := exec.Command("lspci", "-D") // 도메인 포함 PCI 주소 확보
-	output, err := cmd.Output()
+	output, err := runCommandWithTimeout("lspci", "-D") // 도메인 포함 PCI 주소 확보
 	if err != nil {
 		return nil, err
 	}

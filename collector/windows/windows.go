@@ -3,14 +3,25 @@
 package windows
 
 import (
+	"context"
 	"fmt"
 	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"wkqcosoft.com/m/model"
 )
+
+const cmdTimeout = 5 * time.Second
+
+// runCommandWithTimeout은 타임아웃을 적용해 외부 명령어를 실행합니다
+func runCommandWithTimeout(name string, args ...string) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(context.Background(), cmdTimeout)
+	defer cancel()
+	return exec.CommandContext(ctx, name, args...).Output()
+}
 
 // Collector는 Windows 시스템의 정보를 수집하는 구조체입니다
 type Collector struct{}
@@ -120,8 +131,7 @@ func (c *Collector) CollectCPU() (*model.CPUInfo, error) {
 
 // wmicValue는 wmic 명령 출력에서 키 값을 추출합니다
 func (c *Collector) wmicValue(args, key string) string {
-	cmd := exec.Command("wmic", strings.Fields(args)...)
-	output, err := cmd.Output()
+	output, err := runCommandWithTimeout("wmic", strings.Fields(args)...)
 	if err != nil {
 		return ""
 	}
@@ -131,8 +141,7 @@ func (c *Collector) wmicValue(args, key string) string {
 // psValue는 PowerShell CIM으로 값을 조회합니다 (wmic이 없는 최신 Windows 대응)
 func (c *Collector) psValue(class, property string) string {
 	script := "(Get-CimInstance -ClassName " + class + " | Select-Object -First 1)." + property
-	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", script)
-	output, err := cmd.Output()
+	output, err := runCommandWithTimeout("powershell", "-NoProfile", "-NonInteractive", "-Command", script)
 	if err != nil {
 		return ""
 	}
@@ -144,7 +153,7 @@ func (c *Collector) CollectMemory() (*model.MemoryInfo, error) {
 	memInfo := &model.MemoryInfo{}
 
 	// 전체 물리 메모리
-	output, err := exec.Command("wmic", "ComputerSystem", "get", "TotalPhysicalMemory", "/value").Output()
+	output, err := runCommandWithTimeout("wmic", "ComputerSystem", "get", "TotalPhysicalMemory", "/value")
 	if err != nil {
 		output, err = c.psOutput("(Get-CimInstance Win32_ComputerSystem).TotalPhysicalMemory")
 	}
@@ -163,7 +172,7 @@ func (c *Collector) CollectMemory() (*model.MemoryInfo, error) {
 	}
 
 	// 사용 가능한 메모리
-	output, err = exec.Command("wmic", "OS", "get", "FreePhysicalMemory", "/value").Output()
+	output, err = runCommandWithTimeout("wmic", "OS", "get", "FreePhysicalMemory", "/value")
 	if err != nil {
 		output, err = c.psOutput("[math]::Round((Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory)")
 	}
@@ -191,14 +200,13 @@ func (c *Collector) CollectMemory() (*model.MemoryInfo, error) {
 
 // psOutput은 PowerShell 명령을 실행해 출력을 반환합니다
 func (c *Collector) psOutput(script string) ([]byte, error) {
-	cmd := exec.Command("powershell", "-NoProfile", "-NonInteractive", "-Command", script)
-	return cmd.Output()
+	return runCommandWithTimeout("powershell", "-NoProfile", "-NonInteractive", "-Command", script)
 }
 
 // CollectStorage는 저장장치 정보를 수집합니다 (wmic → PowerShell CIM 폴백)
 func (c *Collector) CollectStorage() ([]model.StorageInfo, error) {
 	// 논리 디스크 정보 가져오기
-	output, err := exec.Command("wmic", "logicaldisk", "get", "DeviceID,FileSystem,Size,FreeSpace", "/format:csv").Output()
+	output, err := runCommandWithTimeout("wmic", "logicaldisk", "get", "DeviceID,FileSystem,Size,FreeSpace", "/format:csv")
 	items := parseStorageCSV(string(output))
 	if err != nil || len(items) == 0 {
 		// wmic 부재(CI 러너 등) 또는 빈 출력: PowerShell CIM으로 대체
@@ -279,7 +287,7 @@ func (c *Collector) CollectGPU() ([]model.GPUInfo, error) {
 	}
 
 	// wmic로 GPU 정보 가져오기
-	output, err := exec.Command("wmic", "path", "win32_VideoController", "get", "Name,AdapterRAM,DriverVersion", "/format:csv").Output()
+	output, err := runCommandWithTimeout("wmic", "path", "win32_VideoController", "get", "Name,AdapterRAM,DriverVersion", "/format:csv")
 	if err != nil {
 		script := "Get-CimInstance Win32_VideoController | " +
 			"ForEach-Object { \"{0},{1},{2}\" -f $_.AdapterRAM, $_.DriverVersion, $_.Name }"
@@ -337,8 +345,7 @@ func (c *Collector) CollectGPU() ([]model.GPUInfo, error) {
 
 // collectNvidiaGPU는 nvidia-smi를 사용하여 NVIDIA GPU 정보를 수집합니다
 func (c *Collector) collectNvidiaGPU() ([]model.GPUInfo, error) {
-	cmd := exec.Command("nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader")
-	output, err := cmd.Output()
+	output, err := runCommandWithTimeout("nvidia-smi", "--query-gpu=name,memory.total,driver_version", "--format=csv,noheader")
 	if err != nil {
 		return nil, err
 	}
