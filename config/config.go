@@ -30,8 +30,11 @@ func Default() *Config {
 	}
 }
 
-// DefaultPath는 설정 파일 경로를 반환합니다 ($XDG_CONFIG_HOME/pcsc/config.json)
+// DefaultPath는 설정 파일 경로를 반환합니다 (PCSC_CONFIG 또는 $XDG_CONFIG_HOME/pcsc/config.json)
 func DefaultPath() string {
+	if p := os.Getenv("PCSC_CONFIG"); p != "" {
+		return p
+	}
 	base := os.Getenv("XDG_CONFIG_HOME")
 	if base == "" {
 		home, err := os.UserHomeDir()

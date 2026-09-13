@@ -37,6 +37,17 @@ func TestConfigPath(t *testing.T) {
 	}
 }
 
+func TestConfigPath_PCSCConfigEnv(t *testing.T) {
+	tempDir := t.TempDir()
+	customPath := filepath.Join(tempDir, "custom_config.json")
+	t.Setenv("PCSC_CONFIG", customPath)
+
+	got := DefaultPath()
+	if got != customPath {
+		t.Errorf("DefaultPath() = %q, want %q", got, customPath)
+	}
+}
+
 func TestLoad_NoFile(t *testing.T) {
 	tempHome(t)
 	c, err := Load()

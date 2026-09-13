@@ -41,7 +41,7 @@ func TestExecuteWithAIQuestion_NoLLMServer(t *testing.T) {
 	if err := root.Execute([]string{"--ai", "이 PC에서 개발해도 될까요?"}); err != nil {
 		t.Fatalf("--ai 질문 모드 실행 실패: %v", err)
 	}
-	if !strings.Contains(out.String(), "시스템 정보를 수집 중") {
-		t.Errorf("수집 시작 메시지가 없습니다: %q", out.String())
+	if !strings.Contains(errOut.String(), "시스템 정보를 수집 중") {
+		t.Errorf("수집 시작 메시지가 없습니다: %q", errOut.String())
 	}
 }
