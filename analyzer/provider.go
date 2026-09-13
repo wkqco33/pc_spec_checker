@@ -101,24 +101,34 @@ func ollamaURLFromConfig() string {
 	return ""
 }
 
+// timeoutFromConfig는 설정 파일의 AI 타임아웃을 반환합니다 (기본 180초 또는 llmTimeout)
+func timeoutFromConfig() time.Duration {
+	cfg, err := pkgconfig.Load()
+	if err == nil && cfg.AI.TimeoutSeconds > 0 {
+		return time.Duration(cfg.AI.TimeoutSeconds) * time.Second
+	}
+	return llmTimeout
+}
+
 // NewClientFromConfig는 환경변수와 설정 파일을 반영해 llm.Client를 생성합니다
 func NewClientFromConfig() (llm.Client, error) {
+	timeout := timeoutFromConfig()
 	switch ProviderFromConfig() {
 	case "openai":
 		key := os.Getenv("OPENAI_API_KEY")
 		if key == "" {
 			return nil, fmt.Errorf("OPENAI_API_KEY 환경변수가 설정되지 않았습니다")
 		}
-		return openai.New(openai.Config{APIKey: key, Timeout: llmTimeout}), nil
+		return openai.New(openai.Config{APIKey: key, Timeout: timeout}), nil
 	case "azure":
 		key := os.Getenv("AZURE_API_KEY")
 		endpoint := os.Getenv("AZURE_ENDPOINT")
 		if key == "" || endpoint == "" {
 			return nil, fmt.Errorf("AZURE_API_KEY와 AZURE_ENDPOINT 환경변수가 필요합니다")
 		}
-		return azure.New(azure.Config{APIKey: key, Endpoint: endpoint, Timeout: llmTimeout}), nil
+		return azure.New(azure.Config{APIKey: key, Endpoint: endpoint, Timeout: timeout}), nil
 	case "ollama", "":
-		cfg := ollama.Config{Timeout: llmTimeout}
+		cfg := ollama.Config{Timeout: timeout}
 		if u := ollamaURLFromConfig(); u != "" {
 			cfg.BaseURL = u
 		}

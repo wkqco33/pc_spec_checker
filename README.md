@@ -227,19 +227,36 @@ export AZURE_ENDPOINT=https://<resource-name>.openai.azure.com
 
 ### 설정 파일 관리
 
-AI 분석 설정은 `pcsc config` 명령으로 관리할 수 있습니다:
+`pcsc config` 명령으로 AI 분석 및 기본 동작 설정을 손쉽게 관리할 수 있습니다. 설정 파일은 OS 표준 위치에 자동 저장됩니다:
+- **Linux**: `~/.config/pcsc/config.json` (또는 `$XDG_CONFIG_HOME/pcsc/config.json`)
+- **macOS**: `~/Library/Application Support/pcsc/config.json`
+- **Windows**: `%APPDATA%\pcsc\config.json`
 
 ```bash
-# 기본 설정 파일 생성 (~/.config/pcsc/config.json)
+# 기본 설정 파일 생성 (대화형: -i, 덮어쓰기: -f)
 pcsc config init
 
-# 현재 설정 보기
+# 대화형 마법사로 질문에 답하며 단계별 설정
+pcsc config wizard
+
+# 현재 설정 전체 확인
 pcsc config show
 
-# 설정 변경
+# 특정 설정 값 조회
+pcsc config get ai.provider
+pcsc config get display.verbose
+
+# 설정 값 변경
 pcsc config set ai.provider openai
 pcsc config set ai.model gpt-4o-mini
-pcsc config set ai.ollama_base_url http://192.168.1.5:11434/v1
+pcsc config set ai.timeout 120
+pcsc config set display.verbose true
+
+# 설정 파일 절대 경로 확인
+pcsc config path
+
+# 기본 설정으로 초기화
+pcsc config reset --force
 ```
 
 설정 파일 예시:
@@ -249,7 +266,17 @@ pcsc config set ai.ollama_base_url http://192.168.1.5:11434/v1
   "ai": {
     "provider": "ollama",
     "model": "qwen3.4b",
-    "ollama_base_url": ""
+    "ollama_base_url": "",
+    "timeout_seconds": 180
+  },
+  "display": {
+    "verbose": false,
+    "quiet": false,
+    "json": false,
+    "no_color": false
+  },
+  "collector": {
+    "timeout_seconds": 5
   }
 }
 ```
@@ -258,7 +285,7 @@ pcsc config set ai.ollama_base_url http://192.168.1.5:11434/v1
 
 | 환경변수 | 설명 | 기본값 |
 |----------|------|--------|
-| `PCSC_CONFIG` | 설정 파일 경로 직접 지정 | `$XDG_CONFIG_HOME/pcsc/config.json` |
+| `PCSC_CONFIG` | 설정 파일 경로 직접 지정 | OS 표준 경로 (`pcsc config path`) |
 | `PCSC_AI_PROVIDER` | LLM 프로바이더 (`ollama`/`openai`/`azure`) | `ollama` |
 | `PCSC_AI_MODEL` | 모델명 | `qwen3.4b` (Ollama) / `gpt-4o-mini` (OpenAI) |
 | `OLLAMA_BASE_URL` | Ollama 엔드포인트 | `http://localhost:11434/v1` |

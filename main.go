@@ -15,6 +15,7 @@ import (
 
 	"wkqcosoft.com/m/analyzer"
 	"wkqcosoft.com/m/collector"
+	"wkqcosoft.com/m/config"
 	"wkqcosoft.com/m/formatter"
 	"wkqcosoft.com/m/model"
 )
@@ -91,6 +92,7 @@ func newRootCommand() *wcli.Command {
 		Version: Version,
 		Run: func(ctx *wcli.Context) error {
 			opts.question = extractAIQuestion(os.Args[1:])
+			applyConfigDefaults(&opts, os.Args[1:])
 			return runCollect(root, opts)
 		},
 	}
@@ -309,4 +311,36 @@ func getOSName() string {
 	default:
 		return runtime.GOOS
 	}
+}
+
+// applyConfigDefaults는 명시적 플래그가 없을 때 설정 파일의 기본 디스플레이 옵션을 적용합니다
+func applyConfigDefaults(opts *collectOptions, args []string) {
+	cfg, err := config.Load()
+	if err != nil || cfg == nil {
+		return
+	}
+	if !hasFlag(args, "--verbose", "-v") && cfg.Display.Verbose {
+		opts.verbose = true
+	}
+	if !hasFlag(args, "--quiet", "-q") && cfg.Display.Quiet {
+		opts.quiet = true
+	}
+	if !hasFlag(args, "--json") && cfg.Display.JSON {
+		opts.outputJSON = true
+	}
+	if !hasFlag(args, "--no-color") && cfg.Display.NoColor {
+		opts.noColor = true
+	}
+}
+
+// hasFlag는 args 목록에 특정 플래그가 포함되어 있는지 확인합니다
+func hasFlag(args []string, flags ...string) bool {
+	for _, a := range args {
+		for _, f := range flags {
+			if a == f || strings.HasPrefix(a, f+"=") {
+				return true
+			}
+		}
+	}
+	return false
 }

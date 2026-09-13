@@ -25,7 +25,7 @@ func TestConfigCommand_Registered(t *testing.T) {
 	if err != nil {
 		t.Fatalf("config --help 실패: %v", err)
 	}
-	for _, want := range []string{"init", "show", "set"} {
+	for _, want := range []string{"init", "show", "set", "get", "path", "reset", "wizard"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("config 도움말에 %q가 없습니다", want)
 		}
@@ -127,5 +127,135 @@ func TestConfigSet_MissingValue(t *testing.T) {
 
 	if _, err := runConfigCommand(t, "set", "ai.model"); err == nil {
 		t.Error("값이 없으면 에러가 발생해야 합니다")
+	}
+}
+
+func TestConfigPathCommand(t *testing.T) {
+	tempHome(t)
+	out, err := runConfigCommand(t, "path")
+	if err != nil {
+		t.Fatalf("config path 실패: %v", err)
+	}
+	if !strings.Contains(out, config.DefaultPath()) {
+		t.Errorf("출력 %q에 DefaultPath %q가 없습니다", out, config.DefaultPath())
+	}
+}
+
+func TestConfigGetCommand(t *testing.T) {
+	tempHome(t)
+	out, err := runConfigCommand(t, "get", "ai.provider")
+	if err != nil {
+		t.Fatalf("config get ai.provider 실패: %v", err)
+	}
+	if !strings.Contains(out, "ollama") {
+		t.Errorf("config get ai.provider = %q, want ollama", out)
+	}
+
+	if _, err := runConfigCommand(t, "get", "unknown.key"); err == nil {
+		t.Error("알 수 없는 키 get에서 에러가 발생해야 합니다")
+	}
+}
+
+func TestConfigSet_ExtendedKeys(t *testing.T) {
+	tempHome(t)
+
+	testCases := []struct {
+		key   string
+		val   string
+		check func(*config.Config) bool
+	}{
+		{"ai.timeout", "60", func(c *config.Config) bool { return c.AI.TimeoutSeconds == 60 }},
+		{"display.verbose", "true", func(c *config.Config) bool { return c.Display.Verbose }},
+		{"display.json", "true", func(c *config.Config) bool { return c.Display.JSON }},
+		{"display.quiet", "true", func(c *config.Config) bool { return c.Display.Quiet }},
+		{"display.no_color", "true", func(c *config.Config) bool { return c.Display.NoColor }},
+		{"collector.timeout", "10", func(c *config.Config) bool { return c.Collector.TimeoutSeconds == 10 }},
+	}
+
+	for _, tc := range testCases {
+		if _, err := runConfigCommand(t, "set", tc.key, tc.val); err != nil {
+			t.Fatalf("config set %s %s 실패: %v", tc.key, tc.val, err)
+		}
+		loaded, err := config.Load()
+		if err != nil {
+			t.Fatalf("config.Load 실패: %v", err)
+		}
+		if !tc.check(loaded) {
+			t.Errorf("키 %s가 올바르게 설정되지 않았습니다: %+v", tc.key, loaded)
+		}
+	}
+}
+
+func TestConfigResetCommand(t *testing.T) {
+	tempHome(t)
+
+	// 값 변경
+	_, _ = runConfigCommand(t, "set", "ai.model", "custom-model")
+	_, _ = runConfigCommand(t, "set", "display.verbose", "true")
+
+	// reset 실행
+	out, err := runConfigCommand(t, "reset", "--force")
+	if err != nil {
+		t.Fatalf("config reset 실패: %v", err)
+	}
+	if !strings.Contains(out, "초기화") {
+		t.Errorf("초기화 완료 메시지가 없습니다: %q", out)
+	}
+
+	loaded, err := config.Load()
+	if err != nil {
+		t.Fatalf("config.Load 실패: %v", err)
+	}
+	if loaded.AI.Model != "qwen3.4b" || loaded.Display.Verbose != false {
+		t.Errorf("기본값으로 복구되지 않았습니다: %+v", loaded)
+	}
+}
+
+func TestConfigInit_Force(t *testing.T) {
+	tempHome(t)
+
+	_, _ = runConfigCommand(t, "init")
+	_, _ = runConfigCommand(t, "set", "ai.model", "custom-model")
+
+	// --force로 덮어쓰기
+	out, err := runConfigCommand(t, "init", "--force")
+	if err != nil {
+		t.Fatalf("config init --force 실패: %v", err)
+	}
+	if !strings.Contains(out, "생성되었습니다") {
+		t.Errorf("생성 완료 메시지가 없습니다: %q", out)
+	}
+
+	loaded, _ := config.Load()
+	if loaded.AI.Model != "qwen3.4b" {
+		t.Errorf("기본 설정으로 덮어써지지 않았습니다: %q", loaded.AI.Model)
+	}
+}
+
+func TestConfigWizard_Interactive(t *testing.T) {
+	tempHome(t)
+
+	// 1: ollama, llama3.2, (엔터-빈 URL), y (상세 모드)
+	simulatedInput := "1\nllama3.2\n\ny\n"
+	var out bytes.Buffer
+
+	err := runConfigWizard(&out, strings.NewReader(simulatedInput))
+	if err != nil {
+		t.Fatalf("runConfigWizard 실패: %v", err)
+	}
+
+	loaded, err := config.Load()
+	if err != nil {
+		t.Fatalf("config.Load 실패: %v", err)
+	}
+
+	if loaded.AI.Provider != "ollama" {
+		t.Errorf("Provider = %q, want ollama", loaded.AI.Provider)
+	}
+	if loaded.AI.Model != "llama3.2" {
+		t.Errorf("Model = %q, want llama3.2", loaded.AI.Model)
+	}
+	if !loaded.Display.Verbose {
+		t.Error("Display.Verbose가 true여야 합니다")
 	}
 }

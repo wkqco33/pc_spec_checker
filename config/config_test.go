@@ -26,6 +26,24 @@ func TestDefaultConfig(t *testing.T) {
 	if c.AI.OllamaBaseURL != "" {
 		t.Errorf("Ollama URL 기본값은 비어 있어야 합니다(라이브러리 기본 사용): %q", c.AI.OllamaBaseURL)
 	}
+	if c.AI.TimeoutSeconds != 180 {
+		t.Errorf("AI 타임아웃 기본값은 180초여야 합니다: %d", c.AI.TimeoutSeconds)
+	}
+	if c.Display.Verbose {
+		t.Error("Display.Verbose 기본값은 false여야 합니다")
+	}
+	if c.Display.Quiet {
+		t.Error("Display.Quiet 기본값은 false여야 합니다")
+	}
+	if c.Display.JSON {
+		t.Error("Display.JSON 기본값은 false여야 합니다")
+	}
+	if c.Display.NoColor {
+		t.Error("Display.NoColor 기본값은 false여야 합니다")
+	}
+	if c.Collector.TimeoutSeconds != 5 {
+		t.Errorf("Collector.TimeoutSeconds 기본값은 5초여야 합니다: %d", c.Collector.TimeoutSeconds)
+	}
 }
 
 func TestConfigPath(t *testing.T) {

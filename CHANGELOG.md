@@ -8,6 +8,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- `wcli` CLI 프레임워크를 최신 버전(v0.2.3)으로 업그레이드
+- `pcsc config` 서브커맨드 대폭 확장:
+  - `config wizard`: 대화형 마법사를 통해 단계별로 쉬운 설정 지원
+  - `config init -i / -f`: 대화형 마법사(-i) 및 강제 덮어쓰기(-f) 지원
+  - `config get <key>`: 특정 설정 키의 현재 값 단일 조회
+  - `config path`: OS별 표준 설정 파일의 절대 경로 출력
+  - `config reset -f`: 설정을 기본값으로 초기화
+- 플랫폼별 OS 표준 설정 파일 경로 자동 지원 (`os.UserConfigDir()` 기반):
+  - Linux: `~/.config/pcsc/config.json`
+  - macOS: `~/Library/Application Support/pcsc/config.json`
+  - Windows: `%APPDATA%\pcsc\config.json`
+- 설정 항목 확장:
+  - `ai.timeout_seconds` (alias `ai.timeout`): AI 응답 대기 시간 설정
+  - `display.verbose`, `display.quiet`, `display.json`, `display.no_color`: 기본 출력 동작 설정
+  - `collector.timeout_seconds` (alias `collector.timeout`): 하드웨어 수집 타임아웃 설정
+- CLI 실행 시 명시적 플래그가 없을 때 설정 파일의 `display` 기본값 자동 반영
 - `--json` 플래그 추가: 시스템 정보 및 AI 분석 결과를 기계 판독 가능한 JSON 포맷으로 출력
 - `-q`, `--quiet` 플래그 추가: 수집 및 분석 진행 상태 메시지 출력 억제
 - `--no-color` 플래그 및 `TERM=dumb` 환경변수 자동 감지를 통한 색상 비활성화 지원
