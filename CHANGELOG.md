@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.3.0] - 2026-09-13
+
 ### Added
 - `wcli` CLI 프레임워크를 최신 버전(v0.2.3)으로 업그레이드
 - `pcsc config` 서브커맨드 대폭 확장:
@@ -34,6 +36,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 진행 상태 및 진단 메시지를 `stdout`에서 `stderr`로 분리 (파이프라인 및 리다이렉트 연동 개선)
 - 외부 명령어(`lspci`, `nvidia-smi`, `sysctl`, `system_profiler`, `wmic`, `powershell`) 실행 시 5초 타임아웃 가드 적용 (프로세스 hang 방지)
 - `CONTRIBUTING.md` 개발 환경 안내에 승인된 외부 의존성 명시
+
+### Fixed
+- macOS 및 Windows 환경에서 단위 테스트 경로 검증 및 임시 환경 변수 격리 호환성 수정
 
 ## [v0.2.1] - 2026-09-13
 
