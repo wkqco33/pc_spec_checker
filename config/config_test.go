@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -12,6 +13,8 @@ func tempHome(t *testing.T) string {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("AppData", filepath.Join(home, "AppData", "Roaming"))
+	t.Setenv("USERPROFILE", home)
 	return home
 }
 
@@ -49,7 +52,17 @@ func TestDefaultConfig(t *testing.T) {
 func TestConfigPath(t *testing.T) {
 	home := tempHome(t)
 	got := DefaultPath()
-	want := filepath.Join(home, ".config", "pcsc", "config.json")
+
+	var want string
+	switch runtime.GOOS {
+	case "darwin":
+		want = filepath.Join(home, "Library", "Application Support", "pcsc", "config.json")
+	case "windows":
+		want = filepath.Join(home, "AppData", "Roaming", "pcsc", "config.json")
+	default:
+		want = filepath.Join(home, ".config", "pcsc", "config.json")
+	}
+
 	if got != want {
 		t.Errorf("ConfigPath = %q, want %q", got, want)
 	}
@@ -115,19 +128,21 @@ func TestSave_CreatesDir(t *testing.T) {
 	if _, err := os.Stat(path); err != nil {
 		t.Errorf("설정 파일이 생성되어야 합니다: %v", err)
 	}
-	if !strings.Contains(path, ".config") {
-		t.Errorf("경로가 XDG 설정 디렉터리여야 합니다: %q", path)
+	if filepath.Base(path) != "config.json" || filepath.Base(filepath.Dir(path)) != "pcsc" {
+		t.Errorf("경로가 pcsc/config.json이어야 합니다: %q", path)
 	}
-	_ = home
+	if !strings.HasPrefix(path, home) {
+		t.Errorf("경로가 임시 홈 디렉터리 하위여야 합니다: %q, home: %q", path, home)
+	}
 }
 
 func TestSaveLoad_InvalidJSON(t *testing.T) {
-	home := tempHome(t)
-	path := filepath.Join(home, ".config", "pcsc")
-	if err := os.MkdirAll(path, 0o755); err != nil {
+	tempHome(t)
+	target := DefaultPath()
+	if err := os.MkdirAll(filepath.Dir(target), 0o755); err != nil {
 		t.Fatalf("디렉터리 생성 실패: %v", err)
 	}
-	if err := os.WriteFile(filepath.Join(path, "config.json"), []byte("{invalid"), 0o644); err != nil {
+	if err := os.WriteFile(target, []byte("{invalid"), 0o644); err != nil {
 		t.Fatalf("파일 작성 실패: %v", err)
 	}
 

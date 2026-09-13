@@ -13,6 +13,8 @@ func writeConfigFile(t *testing.T, c *pkgconfig.Config) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("AppData", filepath.Join(home, "AppData", "Roaming"))
+	t.Setenv("USERPROFILE", home)
 
 	if err := pkgconfig.Save(c); err != nil {
 		t.Fatalf("설정 파일 저장 실패: %v", err)
@@ -58,6 +60,8 @@ func TestEffectiveConfig_NoFileNoEnv_Defaults(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(home, ".config"))
+	t.Setenv("AppData", filepath.Join(home, "AppData", "Roaming"))
+	t.Setenv("USERPROFILE", home)
 	setEnv(t, "PCSC_AI_PROVIDER", "")
 	setEnv(t, "PCSC_AI_MODEL", "")
 
