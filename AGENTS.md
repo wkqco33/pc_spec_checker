@@ -1,76 +1,75 @@
-# AGENTS.md — 프로젝트 개발 가이드
+# AGENTS.md — Project Development Guide
 
-이 문서는 AI 에이전트와 기여자가 PC Spec Checker 프로젝트를 개발할 때 지켜야 할 규칙을 정리한 것입니다.
+Rules for AI agents and contributors working on PC Spec Checker.
 
-## 프로젝트 개요
+## Project Overview
 
-Linux/macOS/Windows 하드웨어 사양 수집 CLI 도구. Go 표준 라이브러리 외 승인된 의존성은 아래와 같습니다.
+CLI tool that collects hardware specifications on Linux/macOS/Windows. Dependencies beyond the Go standard library are limited to the approved ones below.
 
-**승인된 외부 의존성** (추가 시 사전 논의 필요):
-- `github.com/wkqco33/wcli` — CLI 프레임워크
-- `github.com/wkqco33/LLM_client_go` — LLM 클라이언트 (`analyzer/` 패키지, `--ai` 기능)
+**Approved external dependencies** (discuss before adding):
+- `github.com/wkqco33/wcli` — CLI framework
+- `github.com/wkqco33/LLM_client_go` — LLM client (`analyzer/` package, `--ai` feature)
 
 ```
-main.go              # 진입점 (flag 파싱, 흐름 조정)
-model/               # 데이터 모델 (SystemInfo 등)
-collector/           # OS별 정보 수집 (factory + linux/darwin/windows)
-formatter/           # 수집 데이터를 콘솔 텍스트로 포맷팅
-analyzer/            # AI 사양 분석 (LLM 클라이언트, --ai 플래그)
+main.go              # Entry point (flag parsing, flow coordination)
+model/               # Data models (SystemInfo, etc.)
+collector/           # OS-specific collection (factory + linux/darwin/windows)
+formatter/           # Formats collected data into console text
+analyzer/            # AI spec analysis (LLM client, --ai flag)
 ```
 
-## 개발 워크플로우 (TDD)
+## Development Workflow (TDD)
 
-이 프로젝트는 **TDD(테스트 주도 개발)** 방식을 따릅니다. 모든 변경은 다음 순서로 진행합니다.
+This project follows **TDD (Test-Driven Development)**. Every change proceeds in this order.
 
-1. **실패하는 테스트 먼저 작성**: 구현하려는 동작을 검증하는 테스트를 먼저 추가합니다.
-2. **최소 구현으로 테스트 통과**: 테스트를 통과할 만큼만 구현합니다.
-3. **리팩터링**: 코드를 정리하고 중복을 제거합니다. 이 단계에서도 테스트가 통과해야 합니다.
+1. **Write a failing test first**: add a test verifying the behavior you intend to implement.
+2. **Pass with minimum implementation**: implement only enough to make the test pass.
+3. **Refactor**: clean up code and remove duplication. Tests must still pass at this stage.
 
-### 테스트 실행 규칙
+### Test Execution Rules
 
-- 구현을 변경할 때마다 반드시 `go test ./...`를 실행해 전체가 통과하는지 확인합니다.
-- 커밋 전에는 `go vet ./...`와 `gofmt -l .`도 실행해 문제가 없는지 확인합니다.
-- 테스트는 빌드 태그(`//go:build`)를 활용해 OS 독립적인 로직은 어느 플랫폼에서든 실행 가능하게 유지합니다.
+- Run `go test ./...` after every change to confirm everything passes.
+- Run `go vet ./...` and `gofmt -l .` before committing.
+- Use build tags (`//go:build`) so OS-independent logic stays testable on any platform.
 
 ```bash
-task test            # 모든 유닛 테스트
-go test ./...        # go test 직접 실행
-task verify          # fmt + test + build 전체 검증
+task test            # All unit tests
+go test ./...        # Run go test directly
+task verify          # fmt + test + build full verification
 ```
 
-### OS별 구현체 테스트 원칙
+### OS-specific Implementation Testing
 
-- `collector/linux`, `collector/darwin`, `collector/windows`는 OS 의존적입니다.
-- 실제 시스템 호출(`/proc`, `sysctl`, `wmic`, `lspci`)에 의존하는 테스트는 같은 빌드 태그를 사용합니다.
-- **순수 파싱/검증 로직은 빌드 태그 없는 파일로 분리**하고, 어느 플랫폼에서든 테스트 가능하게 합니다.
-  - 예: `linux/parse.go`, `darwin/vmstat_parse.go`, `windows/vendor_detect.go`, `windows/parse.go` (태그 없음 + 전용 테스트 파일)
+- `collector/linux`, `collector/darwin`, and `collector/windows` are OS-dependent.
+- Tests depending on real system calls (`/proc`, `sysctl`, `wmic`, `lspci`) use the same build tag.
+- **Split pure parsing/validation logic into files without build tags** so it is testable on any platform.
+  - Examples: `linux/parse.go`, `darwin/vmstat_parse.go`, `windows/vendor_detect.go`, `windows/parse.go` (no tag + dedicated test file)
 
-## CLI 가이드라인 (clig.dev 준수)
+## CLI Guidelines (clig.dev)
 
-- **출력 스트림 분리**: 사양 결과와 최종 데이터는 `stdout`으로만 출력하고, 진행 상태("수집 중...", "분석 중...")나 경고/에러는 `stderr`로 출력합니다.
-- **기계 판독 지원**: `--json` 플래그 및 `-q`/`--quiet` 플래그 동작을 항상 보장합니다.
-- **종료 코드 체계**: 에러 유형에 맞는 표준 종료 코드를 유지합니다 (0: 성공, 1: 일반 오류, 2: 사용법 오류, 3: 설정 오류).
-- **외부 명령어 타임아웃**: `exec.CommandContext`를 사용해 하드웨어/드라이버 hang에 대비한 5초 타임아웃 가드를 필수로 적용합니다.
+- **Separate output streams**: print spec results and final data only to `stdout`; print progress ("Collecting...", "Analyzing...") and warnings/errors to `stderr`.
+- **Machine-readable support**: always honor `--json` and `-q`/`--quiet`.
+- **Exit codes**: keep standard exit codes per error type (0: success, 1: general error, 2: usage error, 3: config error).
+- **External command timeouts**: always apply a 5-second timeout guard via `exec.CommandContext` against hardware/driver hangs.
 
-## 코드 스타일
+## Code Style
 
-- `gofmt` 형식을 준수합니다. 수정 후 `gofmt -l .` 결과가 비어 있어야 합니다.
-- Go 표준 라이브러리 및 승인된 외부 의존성(`wcli`, `LLM_client_go`)만 사용합니다.
-- 주석은 한 줄 요약 형태로 간결하게 작성합니다. 장황한 설명, AI 독백, 실행 흐름을 나열하는 주석은 금지합니다.
+- Follow `gofmt`; `gofmt -l .` must be empty after changes.
+- Use only the Go standard library and approved external dependencies (`wcli`, `LLM_client_go`).
+- Comments in English, concise one-line summary style. Verbose explanations, AI monologues, and comments enumerating execution flow are forbidden.
 
-## 브랜치/커밋 및 변경 이력
+## Branches / Commits and Change History
 
-- 작은 단위로 커밋하고, 커밋 메시지는 한국어로 간결하게 작성합니다.
-- 테스트, 린트, 포맷이 모두 통과한 상태에서만 커밋합니다.
-- 중요한 사용자 기능 변경 및 버그 수정은 `CHANGELOG.md`의 `[Unreleased]` 섹션에 기록합니다.
+- Commit in small units; commit messages use an English Conventional Commits prefix + Korean summary.
+- Commit only when tests, lint, and formatting all pass.
+- Record significant user-facing changes and bug fixes in the `[Unreleased]` section of `CHANGELOG.md`.
 
-## 성능
+## Performance
 
-- 수집 작업이 여러 독립 항목일 때는 병렬 처리(`sync.WaitGroup`)를 사용합니다 (Linux `CollectAll` 참고).
-- 외부 명령어(스팬)를 반복 호출하지 않도록, 여러 값을 한 번의 호출로 수집합니다.
+- Parallelize independent collection tasks with `sync.WaitGroup` (see Linux `CollectAll`).
+- Collect multiple values in one call rather than repeatedly invoking external commands (spawns).
 
-## OSS 규칙
+## OSS Rules
 
-- `LICENSE`(MIT), `CONTRIBUTING.md`, `SECURITY.md`의 기여·보안 정책을 준수합니다.
-- 시크릿, 개인정보, 빌드 산출물(바이너리)을 커밋하지 않습니다.
-
+- Follow the contribution and security policies in `LICENSE` (MIT), `CONTRIBUTING.md`, and `SECURITY.md`.
+- Do not commit secrets, personal data, or build artifacts (binaries).
