@@ -68,8 +68,8 @@ func TestEffectiveConfig_NoFileNoEnv_Defaults(t *testing.T) {
 	if got := ProviderFromConfig(); got != "ollama" {
 		t.Errorf("기본 프로바이더는 ollama여야 합니다: %q", got)
 	}
-	if got := ModelWithConfig(); got != "qwen3.4b" {
-		t.Errorf("기본 모델은 qwen3.4b여야 합니다: %q", got)
+	if got := ModelWithConfig(); got != "deepseek-v4.1-flash:1214-cloud" {
+		t.Errorf("기본 모델은 deepseek-v4.1-flash:1214-cloud여야 합니다: %q", got)
 	}
 }
 
@@ -77,7 +77,7 @@ func TestNewClientFromConfigFile_OllamaBaseURL(t *testing.T) {
 	writeConfigFile(t, &pkgconfig.Config{
 		AI: pkgconfig.AIConfig{
 			Provider:      "ollama",
-			Model:         "qwen3.4b",
+			Model:         "deepseek-v4.1-flash:1214-cloud",
 			OllamaBaseURL: "http://192.168.1.5:11434/v1",
 		},
 	})

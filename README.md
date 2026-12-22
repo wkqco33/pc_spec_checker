@@ -205,7 +205,7 @@ LLM 프로바이더는 환경변수로 설정합니다 (기본: 로컬 Ollama):
 
 ```bash
 # 기본: 로컬 Ollama (http://localhost:11434, API 키 불필요)
-ollama pull qwen3.4b
+ollama pull deepseek-v4.1-flash:1214-cloud
 ./pcsc --ai
 
 # 모델 변경
@@ -265,7 +265,7 @@ pcsc config reset --force
 {
   "ai": {
     "provider": "ollama",
-    "model": "qwen3.4b",
+    "model": "deepseek-v4.1-flash:1214-cloud",
     "ollama_base_url": "",
     "timeout_seconds": 180
   },
@@ -287,7 +287,7 @@ pcsc config reset --force
 |----------|------|--------|
 | `PCSC_CONFIG` | 설정 파일 경로 직접 지정 | OS 표준 경로 (`pcsc config path`) |
 | `PCSC_AI_PROVIDER` | LLM 프로바이더 (`ollama`/`openai`/`azure`) | `ollama` |
-| `PCSC_AI_MODEL` | 모델명 | `qwen3.4b` (Ollama) / `gpt-4o-mini` (OpenAI) |
+| `PCSC_AI_MODEL` | 모델명 | `deepseek-v4.1-flash:1214-cloud` (Ollama) / `gpt-4o-mini` (OpenAI) |
 | `OLLAMA_BASE_URL` | Ollama 엔드포인트 | `http://localhost:11434/v1` |
 | `OPENAI_API_KEY` | OpenAI API 키 (`openai` 시 필수) | — |
 | `AZURE_API_KEY` / `AZURE_ENDPOINT` | Azure 설정 (`azure` 시 필수) | — |

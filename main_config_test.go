@@ -85,7 +85,7 @@ func TestConfigShow_DisplaysValues(t *testing.T) {
 	if !strings.Contains(out, "ollama") {
 		t.Errorf("기본 프로바이더가 표시되어야 합니다: %q", out)
 	}
-	if !strings.Contains(out, "qwen3.4b") {
+	if !strings.Contains(out, "deepseek-v4.1-flash:1214-cloud") {
 		t.Errorf("기본 모델이 표시되어야 합니다: %q", out)
 	}
 }
@@ -206,7 +206,7 @@ func TestConfigResetCommand(t *testing.T) {
 	if err != nil {
 		t.Fatalf("config.Load 실패: %v", err)
 	}
-	if loaded.AI.Model != "qwen3.4b" || loaded.Display.Verbose != false {
+	if loaded.AI.Model != "deepseek-v4.1-flash:1214-cloud" || loaded.Display.Verbose != false {
 		t.Errorf("기본값으로 복구되지 않았습니다: %+v", loaded)
 	}
 }
@@ -227,7 +227,7 @@ func TestConfigInit_Force(t *testing.T) {
 	}
 
 	loaded, _ := config.Load()
-	if loaded.AI.Model != "qwen3.4b" {
+	if loaded.AI.Model != "deepseek-v4.1-flash:1214-cloud" {
 		t.Errorf("기본 설정으로 덮어써지지 않았습니다: %q", loaded.AI.Model)
 	}
 }

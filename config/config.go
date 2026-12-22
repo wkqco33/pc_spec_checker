@@ -41,7 +41,7 @@ func Default() *Config {
 	return &Config{
 		AI: AIConfig{
 			Provider:       "ollama",
-			Model:          "qwen3.4b",
+			Model:          "deepseek-v4.1-flash:1214-cloud",
 			TimeoutSeconds: 180,
 		},
 		Display: DisplayConfig{

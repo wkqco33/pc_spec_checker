@@ -75,8 +75,8 @@ func TestModelFromEnv_Default(t *testing.T) {
 	setEnv(t, "PCSC_AI_MODEL", "")
 	setEnv(t, "PCSC_AI_PROVIDER", "")
 
-	if got := ModelFromEnv(); got != "qwen3.4b" {
-		t.Errorf("기본 모델은 qwen3.4b여야 합니다: %q", got)
+	if got := ModelFromEnv(); got != "deepseek-v4.1-flash:1214-cloud" {
+		t.Errorf("기본 모델은 deepseek-v4.1-flash:1214-cloud여야 합니다: %q", got)
 	}
 }
 

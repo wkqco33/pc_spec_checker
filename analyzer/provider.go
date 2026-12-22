@@ -21,7 +21,7 @@ const (
 )
 
 const (
-	defaultOllamaModel = "qwen3.4b"
+	defaultOllamaModel = "deepseek-v4.1-flash:1214-cloud"
 	defaultOpenAIModel = "gpt-4o-mini"
 	llmTimeout         = 120 * time.Second
 )

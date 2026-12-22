@@ -353,7 +353,7 @@ func runConfigWizard(w io.Writer, in io.Reader) error {
 
 	// 2. 모델명 입력
 	defaultModel := c.AI.Model
-	if c.AI.Provider == "openai" && (defaultModel == "" || defaultModel == "qwen3.4b") {
+	if c.AI.Provider == "openai" && (defaultModel == "" || defaultModel == "deepseek-v4.1-flash:1214-cloud") {
 		defaultModel = "gpt-4o-mini"
 	}
 	model, err := rich.FPrompt(w, in, "AI 모델명을 입력하세요", defaultModel)

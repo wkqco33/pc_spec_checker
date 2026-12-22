@@ -23,8 +23,8 @@ func TestDefaultConfig(t *testing.T) {
 	if c.AI.Provider != "ollama" {
 		t.Errorf("기본 프로바이더는 ollama여야 합니다: %q", c.AI.Provider)
 	}
-	if c.AI.Model != "qwen3.4b" {
-		t.Errorf("기본 모델은 qwen3.4b여야 합니다: %q", c.AI.Model)
+	if c.AI.Model != "deepseek-v4.1-flash:1214-cloud" {
+		t.Errorf("기본 모델은 deepseek-v4.1-flash:1214-cloud여야 합니다: %q", c.AI.Model)
 	}
 	if c.AI.OllamaBaseURL != "" {
 		t.Errorf("Ollama URL 기본값은 비어 있어야 합니다(라이브러리 기본 사용): %q", c.AI.OllamaBaseURL)
